@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Weather App</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+</head>
+<body>
+  <div class="container py-4">
+    <h1 class="mb-3">Weather App (Flask + SQLite)</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ 'success' if category=='success' else 'danger' }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <form method="post" class="row gy-2 gx-2 align-items-end">
+          <div class="col-12">
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="mode" id="modeCity" value="city" checked>
+              <label class="form-check-label" for="modeCity">By City</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="mode" id="modeCoords" value="coords">
+              <label class="form-check-label" for="modeCoords">By Coordinates</label>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">City</label>
+            <input class="form-control" type="text" name="city" placeholder="e.g., Gaza">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Latitude</label>
+            <input class="form-control" type="text" name="lat" id="lat" placeholder="31.5000">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Longitude</label>
+            <input class="form-control" type="text" name="lon" id="lon" placeholder="34.4700">
+          </div>
+
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-dark" type="submit">Fetch & Save</button>
+            <button class="btn btn-outline-secondary" type="button" id="geoBtn">Use my location</button>
+            <a class="btn btn-success ms-auto" href="{{ url_for('export_csv') }}">Download CSV</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h5 class="card-title">Recent Records</h5>
+        {% if recent %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead>
+                <tr>
+                  <th>City</th>
+                  <th>Temp °C</th>
+                  <th>Humidity %</th>
+                  <th>Wind km/h</th>
+                  <th>Observed</th>
+                  <th>Saved</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for city, temp, hum, wind, observed, saved in recent %}
+                <tr>
+                  <td>{{ city }}</td>
+                  <td>{{ '%.1f'|format(temp) }}</td>
+                  <td>{{ hum }}</td>
+                  <td>{{ '%.1f'|format(wind) }}</td>
+                  <td><small>{{ observed }}</small></td>
+                  <td><small>{{ saved }}</small></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted m-0">No data yet — add your first record above.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Temperature over time</h5>
+        <canvas id="chart" height="120"></canvas>
+      </div>
+    </div>
+
+    <footer class="text-muted small">Built for learning — Roqaya ✨</footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const labels = {{ chart_labels|safe }};
+    const temps  = {{ chart_temps|safe }};
+    const ctx = document.getElementById('chart');
+    if (labels.length > 0) {
+      new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Temperature (°C)', data: temps, borderWidth: 2, tension: 0.2 }] }
+      });
+    }
+
+    document.getElementById('geoBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) { alert('Geolocation not supported.'); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById('lat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('lon').value = pos.coords.longitude.toFixed(6);
+          document.getElementById('modeCoords').checked = true;
+        },
+        (err) => alert('Could not get location: ' + err.message),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+  </script>
+</body>
+</html>
